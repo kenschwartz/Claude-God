@@ -326,6 +326,10 @@ class UsageManager: ObservableObject {
     @Published var lastRefresh: Date?
     @Published var timeUntilReset: String = "—"
 
+    /// True when the usage view has something to show. Extra-usage-only accounts
+    /// count: they have no quotas but still render the Extra Usage card.
+    var hasUsageData: Bool { !quotas.isEmpty || extraUsage != nil }
+
     // MARK: - Live session cost
 
     @Published var activeSessionCost: Double = 0
@@ -768,22 +772,8 @@ class UsageManager: ObservableObject {
     // MARK: - Monthly cost forecast
 
     var monthlyForecast: (projected: Double, daysRemaining: Int)? {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        guard let monthStart = cal.date(from: cal.dateComponents([.year, .month], from: today)),
-              let daysInMonth = cal.range(of: .day, in: .month, for: today)?.count
-        else { return nil }
-        let dayOfMonth = cal.component(.day, from: today)
-        guard dayOfMonth >= 3 else { return nil } // Need at least 3 days of data
-
-        let costSoFar = monthStats.daily
-            .filter { cal.startOfDay(for: $0.date) >= monthStart }
-            .reduce(0.0) { $0 + $1.cost }
-        guard costSoFar > 0 else { return nil }
-
-        let dailyRate = costSoFar / Double(dayOfMonth)
-        let projected = dailyRate * Double(daysInMonth)
-        return (projected: projected, daysRemaining: daysInMonth - dayOfMonth)
+        CostForecast.projection(daily: monthStats.daily, now: Date())
+            .map { (projected: $0.projected, daysRemaining: $0.daysRemaining) }
     }
 
     // MARK: - Model advisor
@@ -1144,7 +1134,10 @@ class UsageManager: ObservableObject {
         let days = 30
         let cal = Calendar.current
 
-        let allCommits = GitAnalyzer.allCommits(sinceDaysAgo: days)
+        // Match commits to sessions by real git root, not by a name derived from the
+        // encoded directory: that name never matches repos outside a "Projects" folder.
+        let gitRoots = GitAnalyzer.gitRootsByDirectory()
+        let allCommits = GitAnalyzer.commits(inRoots: Set(gitRoots.values), sinceDaysAgo: days)
         guard !allCommits.isEmpty else { return .empty }
 
         // Single-pass: get all sessions for the last 30 days at once
@@ -1167,13 +1160,12 @@ class UsageManager: ObservableObject {
             // Check sessions in a window around the insertion point
             let searchStart = max(0, lo - sortedSessions.count) // check all before (could have long windows)
             let searchEnd = min(sortedSessions.count, lo + 1)
-            let commitPathLower = commit.projectPath.lowercased()
             for i in (0..<searchEnd).reversed() {
                 let session = sortedSessions[i]
                 // Early exit: if session ended+window is before commit, no earlier session can match either
                 let windowEnd = session.endTime.addingTimeInterval(assistedWindowSeconds)
                 if windowEnd < commit.date { break }
-                if commit.date >= session.startTime && commitPathLower.contains(session.projectName.lowercased()) {
+                if commit.date >= session.startTime && gitRoots[session.directoryName] == commit.projectPath {
                     return true
                 }
             }
@@ -1187,11 +1179,14 @@ class UsageManager: ObservableObject {
 
         // By project
         let commitsByProject = Dictionary(grouping: assistedCommits, by: { $0.projectPath })
-        let sessionsByProject = Dictionary(grouping: allSessions, by: { $0.projectName.lowercased() })
+        let sessionsByRoot = Dictionary(
+            grouping: allSessions.filter { gitRoots[$0.directoryName] != nil },
+            by: { gitRoots[$0.directoryName] ?? "" }
+        )
 
         let byProject: [ProjectROI] = commitsByProject.map { (path, commits) in
             let projectName = path.split(separator: "/").last.map(String.init) ?? path
-            let projectSessions = sessionsByProject.first { path.lowercased().contains($0.key) }?.value ?? []
+            let projectSessions = sessionsByRoot[path] ?? []
             let projCost = projectSessions.reduce(0.0) { $0 + $1.cost }
             let projLines = commits.reduce(0) { $0 + $1.totalLinesChanged }
 
@@ -1446,33 +1441,30 @@ class UsageManager: ObservableObject {
 
     // MARK: - Actions
 
-    /// Manual refresh — always clears rate limit cooldown
+    /// Manual refresh — skips the rate limit cooldown. The 429 count is kept so
+    /// backoff keeps growing if the server is still limiting; only a 200 resets it.
     func refresh() {
         rateLimitedUntil = nil
-        consecutive429Count = 0
         refreshInternal()
     }
 
-    /// Refresh if data is older than 2 minutes (called on popover appear)
+    /// Refresh if data is older than 2 minutes (called on popover appear).
+    /// Goes through the cooldown: while rate limited lastRefresh never advances,
+    /// so every popover open would otherwise fire another request.
     func refreshIfStale() {
         let staleThreshold: TimeInterval = 120
         if let last = lastRefresh, Date().timeIntervalSince(last) < staleThreshold { return }
         Log.info("Data stale (>2min) — auto-refreshing on popover open")
-        refresh()
+        autoRefresh()
     }
 
     /// Auto-refresh — respects rate limit cooldown
     func autoRefresh() {
         if let until = rateLimitedUntil, Date() < until {
-            let remaining = Int(until.timeIntervalSince(Date()))
-            if remaining > 0 {
-                Log.info("Auto-refresh skipped, rate limited for \(remaining)s more")
-                return
-            }
-            rateLimitedUntil = nil
-            consecutive429Count = 0
-            Log.info("Rate limit cooldown expired, resetting backoff")
+            Log.info("Auto-refresh skipped, rate limited for \(Int(until.timeIntervalSinceNow))s more")
+            return
         }
+        rateLimitedUntil = nil
         refreshInternal()
     }
 
@@ -1553,7 +1545,7 @@ class UsageManager: ObservableObject {
 
         Log.info("Fetching usage from OAuth API... (attempt \(retryCount + 1), id: \(activeFetchID.uuidString.prefix(8)))")
 
-        let task = URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+        let task = NetworkSession.uncached.dataTask(with: request) { [weak self] data, response, error in
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 // Ignore response if a newer fetch has been started
@@ -1670,7 +1662,7 @@ class UsageManager: ObservableObject {
                         cooldown = steps[index]
                     }
                     self.rateLimitedUntil = Date().addingTimeInterval(cooldown)
-                    if !self.quotas.isEmpty {
+                    if self.hasUsageData {
                         self.finishLoading()
                         Log.info("Rate limited (429), keeping existing data, retry in \(Int(cooldown))s")
                     } else {
