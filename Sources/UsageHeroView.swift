@@ -5,6 +5,11 @@
 import SwiftUI
 
 struct UsageHeroView: View {
+    /// The ring has a fixed diameter, so its text shrinks to one line instead of wrapping.
+    private static let ringTextMinimumScale: CGFloat = 0.6
+    /// The last line sits lowest, where the ring is narrower.
+    private static let ringLastLineInset: CGFloat = 8
+
     @ObservedObject var manager: UsageManager
 
     var body: some View {
@@ -43,9 +48,11 @@ struct UsageHeroView: View {
     // MARK: - Pure selection logic
 
     /// The quota shown in the ring: the 5-hour session when present (it's the one that
-    /// blocks you first), otherwise the fullest quota, otherwise the extra-usage budget.
+    /// blocks you first), otherwise the combined weekly quota, otherwise the fullest quota,
+    /// otherwise the extra-usage budget. A fuller single-model quota stays under Limits.
     static func heroQuota(quotas: [UsageQuota], extra: UsageQuota?) -> UsageQuota? {
         quotas.first { $0.label.hasPrefix("Session") }
+            ?? quotas.first { $0.label.hasPrefix("Weekly (all") }
             ?? quotas.max { $0.utilization < $1.utilization }
             ?? extra
     }
@@ -65,16 +72,21 @@ struct UsageHeroView: View {
                 VStack(spacing: 2) {
                     Text(Format.utilization(quota.utilization))
                         .shDisplay(40)
+                        .lineLimit(1)
+                        .minimumScaleFactor(Self.ringTextMinimumScale)
                         .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                         .contentTransition(.numericText())
                     Text(quota.label)
                         .shMeta()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(Self.ringTextMinimumScale)
                     if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                         Text("resets \(Format.relativeReset(resetsAt))")
                             .shFont(10, design: .monospaced)
                             .foregroundColor(Theme.inkTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(Self.ringTextMinimumScale)
+                            .padding(.horizontal, Self.ringLastLineInset)
                     }
                 }
                 .padding(.horizontal, 16)

@@ -20,9 +20,17 @@ NEVER use [[wikilinks]] in this repo. These docs render on GitHub, where
 
 ## Fork-local code delta
 
-The fork is docs-only EXCEPT one patch (2026-09-01): Sources/UsageManager.swift
+The fork is docs-only EXCEPT two patches.
+
+1. Login item (2026-09-01): Sources/UsageManager.swift
 re-registers the login item at the end of init() when launchAtLogin is on and the
 app runs from /Applications. Upstream only registers on a Settings toggle flip,
 so a bundle deploy strands a stale Background Task Management entry and the app
 silently stops starting at login. Expect a merge conflict near init's closing
 lines when upstream touches init; keep our block.
+
+2. Usage ring (2026-12-22): Sources/UsageHeroView.swift. The three text lines in
+the ring stay on one line and shrink to fit; upstream 2.31.1 wraps "99.0%" and
+pushes the reset time onto the ring. heroQuota puts "Weekly (all)" in the ring
+when no session is running; upstream shows the fullest quota, which can be a
+single model. Drop our text change if upstream fixes the wrap; keep heroQuota.
