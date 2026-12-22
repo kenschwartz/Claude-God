@@ -10,7 +10,7 @@ import SwiftUI
 // MARK: - Identity
 
 enum ProviderID: String, Codable, CaseIterable, Identifiable {
-    case anthropic, openai, gemini
+    case anthropic, openai, gemini, glm
 
     var id: String { rawValue }
 
@@ -20,15 +20,17 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .anthropic: return "Claude"
         case .openai: return "ChatGPT"
         case .gemini: return "Gemini"
+        case .glm: return "GLM"
         }
     }
 
-    /// The CLI whose credentials and logs the app reads.
+    /// The CLI whose credentials and logs the app reads; for GLM, the app whose status it reads.
     var cliName: String {
         switch self {
         case .anthropic: return "Claude Code"
         case .openai: return "Codex CLI"
         case .gemini: return "Gemini CLI"
+        case .glm: return "ZaiMeter"
         }
     }
 
@@ -38,6 +40,7 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .anthropic: return "claude auth login"
         case .openai: return "codex login"
         case .gemini: return "gemini"
+        case .glm: return "open -a ZaiMeter"
         }
     }
 
@@ -46,6 +49,7 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .anthropic: return "c.circle"
         case .openai: return "circle.hexagongrid"
         case .gemini: return "sparkle"
+        case .glm: return "z.circle"
         }
     }
 
@@ -54,8 +58,12 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .anthropic: return Color(red: 0.85, green: 0.47, blue: 0.34)
         case .openai: return Color(red: 0.06, green: 0.64, blue: 0.50)
         case .gemini: return Color(red: 0.26, green: 0.52, blue: 0.96)
+        case .glm: return Color(red: 0.85, green: 0.27, blue: 0.62)
         }
     }
+
+    /// ZaiMeter already sends its own GLM alerts; a second set here would repeat them.
+    var alertsElsewhere: Bool { self == .glm }
 
     /// Short tag prefixed to quota labels when quotas of several providers are
     /// mixed (notifications, menu bar), so "Session (5h)" stays unambiguous.
@@ -64,6 +72,7 @@ enum ProviderID: String, Codable, CaseIterable, Identifiable {
         case .anthropic: return "Claude"
         case .openai: return "GPT"
         case .gemini: return "Gemini"
+        case .glm: return "GLM"
         }
     }
 }
@@ -79,6 +88,7 @@ enum ProviderError: Error, Equatable {
     case http(Int)
     case network(String)
     case decoding(String)
+    case unavailable(String)          // the source says why, in words the user can act on
 
     var message: String {
         switch self {
@@ -90,6 +100,7 @@ enum ProviderError: Error, Equatable {
         case .http(let code): return "Server returned HTTP \(code)"
         case .network(let detail): return "Network error: \(detail)"
         case .decoding(let detail): return "Unexpected response: \(detail)"
+        case .unavailable(let reason): return reason
         }
     }
 

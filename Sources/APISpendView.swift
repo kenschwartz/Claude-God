@@ -26,7 +26,7 @@ struct APISpendProvidersView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SegmentedTabs(options: ProviderID.allCases, selection: $manager.selectedSpendProvider) {
+            SegmentedTabs(options: Self.vendors, selection: $manager.selectedSpendProvider) {
                 Self.vendorName($0)
             }
             if let spend = manager.spendManager(for: manager.selectedSpendProvider) {
@@ -43,11 +43,15 @@ struct APISpendProvidersView: View {
         }
     }
 
+    /// GLM is left out: the Coding Plan has no per-key spend to show.
+    static let vendors: [ProviderID] = [.anthropic, .openai, .gemini]
+
     static func vendorName(_ provider: ProviderID) -> String {
         switch provider {
         case .anthropic: return "Anthropic"
         case .openai: return "OpenAI"
         case .gemini: return "Gemini"
+        case .glm: return "Z.ai"
         }
     }
 }

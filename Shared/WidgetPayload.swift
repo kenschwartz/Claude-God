@@ -12,7 +12,7 @@ struct WidgetPayload: Codable, Equatable {
     }
 
     struct Section: Codable, Equatable {
-        /// ProviderID raw value ("anthropic", "openai", "gemini").
+        /// ProviderID raw value ("anthropic", "openai", "gemini", "glm").
         let provider: String
         let name: String
         let gauges: [Gauge]

@@ -417,12 +417,12 @@ class UsageManager: ObservableObject {
         didSet { spendManager(for: selectedSpendProvider)?.refreshIfStale() }
     }
 
-    /// The spend manager of a vendor; nil for Gemini, which has no spend API.
+    /// The spend manager of a vendor; nil for Gemini and GLM, which have no spend API.
     func spendManager(for provider: ProviderID) -> APISpendManager? {
         switch provider {
         case .anthropic: return apiSpendManager
         case .openai: return openAISpendManager
-        case .gemini: return nil
+        case .gemini, .glm: return nil
         }
     }
     let pluginManager = PluginManager()
@@ -611,7 +611,7 @@ class UsageManager: ObservableObject {
     var allNotifiableQuotas: [UsageQuota] {
         var result = quotas
         if let e = extraUsageQuota { result.append(e) }
-        return result + providers.taggedQuotas
+        return result + providers.notifiableQuotas
     }
 
     /// All selectable ring options: timer (if available) + live API quotas + extra usage.

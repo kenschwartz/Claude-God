@@ -1,6 +1,6 @@
 // ProvidersManager.swift
 // Live state for the non-Anthropic subscriptions (ChatGPT via Codex CLI,
-// Gemini via Gemini CLI): which ones are enabled, their latest quota
+// Gemini via Gemini CLI, GLM via ZaiMeter): which ones are enabled, their latest quota
 // snapshot, their local spend, and their last error. Anthropic keeps its own
 // richer pipeline in UsageManager; this object only adds the others beside it.
 
@@ -47,7 +47,7 @@ final class ProvidersManager: ObservableObject {
     private var lastRefresh: [ProviderID: Date] = [:]
     private var tasks: [ProviderID: Task<Void, Never>] = [:]
 
-    init(providers: [SubscriptionProvider] = [CodexProvider(), GeminiProvider()]) {
+    init(providers: [SubscriptionProvider] = [CodexProvider(), GeminiProvider(), GLMProvider()]) {
         self.providers = providers
         self.states = Dictionary(uniqueKeysWithValues: providers.map { ($0.id, ProviderState.initial) })
         let saved = UserDefaults.standard.stringArray(forKey: Self.enabledKey)
@@ -66,8 +66,13 @@ final class ProvidersManager: ObservableObject {
 
     /// Every quota of the active providers, labels prefixed with the provider tag
     /// so they can sit next to Claude's in alerts and the menu bar.
-    var taggedQuotas: [UsageQuota] {
-        activeProviders.flatMap { id in
+    var taggedQuotas: [UsageQuota] { taggedQuotas(of: activeProviders) }
+
+    /// The tagged quotas this app alerts on, without providers that send their own alerts.
+    var notifiableQuotas: [UsageQuota] { taggedQuotas(of: activeProviders.filter { !$0.alertsElsewhere }) }
+
+    private func taggedQuotas(of ids: [ProviderID]) -> [UsageQuota] {
+        ids.flatMap { id in
             (state(for: id).snapshot?.quotas ?? []).map { Self.tagged($0, with: id) }
         }
     }

@@ -6,9 +6,9 @@ import SwiftUI
 
 struct UsageHeroView: View {
     /// The ring has a fixed diameter, so its text shrinks to one line instead of wrapping.
-    private static let ringTextMinimumScale: CGFloat = 0.6
+    static let ringTextMinimumScale: CGFloat = 0.6
     /// The last line sits lowest, where the ring is narrower.
-    private static let ringLastLineInset: CGFloat = 8
+    static let ringLastLineInset: CGFloat = 8
 
     @ObservedObject var manager: UsageManager
 

@@ -87,6 +87,7 @@ enum WidgetStyle {
         case "anthropic": return Color("ProviderClaude")
         case "openai": return Color("ProviderChatGPT")
         case "gemini": return Color("ProviderGemini")
+        case "glm": return Color("ProviderGLM")
         default: return inkTertiary
         }
     }

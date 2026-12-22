@@ -87,16 +87,21 @@ struct ProviderUsageView: View {
             VStack(spacing: 2) {
                 Text(Format.utilization(quota.utilization))
                     .shDisplay(40)
+                    .lineLimit(1)
+                    .minimumScaleFactor(UsageHeroView.ringTextMinimumScale)
                     .foregroundColor(quota.level == .good ? Theme.ink : quota.level.tint)
                     .contentTransition(.numericText())
                 Text(quota.label)
                     .shMeta()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(UsageHeroView.ringTextMinimumScale)
                 if let resetsAt = quota.resetsAt, resetsAt.timeIntervalSinceNow > 0 {
                     Text("resets \(Format.relativeReset(resetsAt))")
                         .shFont(10, design: .monospaced)
                         .foregroundColor(Theme.inkTertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(UsageHeroView.ringTextMinimumScale)
+                        .padding(.horizontal, UsageHeroView.ringLastLineInset)
                 }
             }
             .padding(.horizontal, 16)

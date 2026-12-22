@@ -20,7 +20,7 @@ NEVER use [[wikilinks]] in this repo. These docs render on GitHub, where
 
 ## Fork-local code delta
 
-The fork is docs-only EXCEPT two patches.
+The fork is docs-only EXCEPT three patches.
 
 1. Login item (2026-09-01): Sources/UsageManager.swift
 re-registers the login item at the end of init() when launchAtLogin is on and the
@@ -34,3 +34,9 @@ the ring stay on one line and shrink to fit; upstream 2.31.1 wraps "99.0%" and
 pushes the reset time onto the ring. heroQuota puts "Weekly (all)" in the ring
 when no session is running; upstream shows the fullest quota, which can be a
 single model. Drop our text change if upstream fixes the wrap; keep heroQuota.
+
+3. GLM tab (2026-12-22): Sources/Providers/GLMProvider.swift plus a `.glm` case
+in ProviderID and every switch over it. It reads ZaiMeter's status.json, so this
+app never handles the z.ai key. ZaiMeter sends the GLM alerts; `alertsElsewhere`
+keeps GLM out of ours. A provider added upstream will conflict in Provider.swift
+and ProvidersManager.init; keep both.

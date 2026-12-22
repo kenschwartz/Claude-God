@@ -89,6 +89,7 @@ struct AnalyticsView: View {
         case .anthropic: return "Analytics show up once you use Claude Code.\nData is read from ~/.claude/projects/."
         case .openai: return "Analytics show up once you use Codex CLI.\nData is read from ~/.codex/sessions/."
         case .gemini: return "Analytics show up once you use Gemini CLI.\nData is read from ~/.gemini/tmp/."
+        case .glm: return "GLM shows its limits in the Usage tab.\nIts sessions aren't read yet."
         }
     }
 
