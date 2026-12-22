@@ -20,6 +20,7 @@ enum UsageExporter {
     static func makeSnapshot(
         version: String,
         quotas: [UsageQuota],
+        limitsFetchedAt: Date?,
         extraUsage: ExtraUsageData?,
         activeSessionRunning: Bool,
         activeSessionCost: Double,
@@ -38,6 +39,8 @@ enum UsageExporter {
             "generator": "claude-god \(version)",
             "credential_source": credentialSource,
         ]
+        // `generated_at` is when the file was written; this is how old the percentages are.
+        if let limitsFetchedAt { root["limits_fetched_at"] = iso.string(from: limitsFetchedAt) }
 
         // ---- Full quota list ----
         let quotaObjects: [[String: Any]] = quotas.map { q in

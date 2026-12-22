@@ -326,6 +326,9 @@ class UsageManager: ObservableObject {
     private var currentFetchID: UUID?
     @Published var errorMessage: String?
     @Published var lastRefresh: Date?
+    /// When `quotas` last came from the server. The export needs its own time:
+    /// it is rewritten after stats reloads too, also when the last fetch failed.
+    private var limitsFetchedAt: Date?
     @Published var timeUntilReset: String = "—"
 
     /// True when the usage view has something to show. Extra-usage-only accounts
@@ -1817,6 +1820,7 @@ class UsageManager: ObservableObject {
                 resetsAt: q.resetsAt.flatMap(Formatters.parseISO)
             )
         } + scopedWeeklyQuotas
+        limitsFetchedAt = Date()
         extraUsage = response.extraUsage
         if let used = response.extraUsage?.usedCredits {
             recordExtraUsageSnapshot(usedCents: used)
@@ -1839,6 +1843,7 @@ class UsageManager: ObservableObject {
         guard let data = UsageExporter.makeSnapshot(
             version: version,
             quotas: quotas,
+            limitsFetchedAt: limitsFetchedAt,
             extraUsage: extraUsage,
             activeSessionRunning: isSessionActive,
             activeSessionCost: activeSessionCost,

@@ -20,7 +20,7 @@ NEVER use [[wikilinks]] in this repo. These docs render on GitHub, where
 
 ## Fork-local code delta
 
-The fork is docs-only EXCEPT three patches.
+The fork is docs-only EXCEPT four patches.
 
 1. Login item (2026-09-01): Sources/UsageManager.swift
 re-registers the login item at the end of init() when launchAtLogin is on and the
@@ -40,3 +40,7 @@ in ProviderID and every switch over it. It reads ZaiMeter's status.json, so this
 app never handles the z.ai key. ZaiMeter sends the GLM alerts; `alertsElsewhere`
 keeps GLM out of ours. A provider added upstream will conflict in Provider.swift
 and ProvidersManager.init; keep both.
+
+4. Fetch time in the export (2026-12-22): `limits_fetched_at` in usage.json, set
+where the server's answer is applied. `generated_at` also moves on a stats reload
+after a failed fetch. Ken's `credits` command refuses a file without the field.
