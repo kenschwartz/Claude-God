@@ -15,6 +15,7 @@ targets:
         excludes:
           - "*.entitlements"
           - "Info.plist"
+      - path: Shared
     info:
       path: Sources/Info.plist
       properties:
@@ -25,8 +26,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lcharvol.claude-god
         PRODUCT_NAME: Claude God
-        MARKETING_VERSION: "2.27.1"
-        CURRENT_PROJECT_VERSION: "58"
+        MARKETING_VERSION: "2.31.1"
+        CURRENT_PROJECT_VERSION: "66"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "13.0"
@@ -48,7 +49,9 @@ targets:
     sources:
       - path: Widget
         excludes:
+          - "*.entitlements"
           - "Info.plist"
+      - path: Shared
     info:
       path: Widget/Info.plist
       properties:
@@ -60,10 +63,21 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lcharvol.claude-god.widget
         PRODUCT_NAME: ClaudeGodWidget
-        MARKETING_VERSION: "2.27.1"
-        CURRENT_PROJECT_VERSION: "58"
+        MARKETING_VERSION: "2.31.1"
+        CURRENT_PROJECT_VERSION: "66"
         SWIFT_VERSION: "5.9"
         MACOSX_DEPLOYMENT_TARGET: "14.0"
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         GENERATE_INFOPLIST_FILE: NO
+        ENABLE_HARDENED_RUNTIME: true
+    # WidgetKit only loads sandboxed extensions. The app isn't sandboxed and
+    # writes to ~/Library/Preferences/group.com.lcharvol.claude-god.plist, so
+    # the widget reads that domain through a shared-preference exception
+    # (works with ad-hoc signing — no team ID / provisioning profile needed).
+    entitlements:
+      path: Widget/ClaudeGodWidget.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.temporary-exception.shared-preference.read-only:
+          - group.com.lcharvol.claude-god

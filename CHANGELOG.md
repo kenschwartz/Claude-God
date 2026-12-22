@@ -2,6 +2,86 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.31.1] - 2026-12-16
+
+### Fixed
+- **The desktop widget showed "Please adopt containerBackground API" instead of its content** — since 2.31.0 its colours switched between light and dark in code, which WidgetKit can't carry to the process that draws widgets, so the widget's background was lost. The colours now come from the widget's asset catalog [#68](https://github.com/Lcharvol/Claude-God/pull/68)
+
+## [2.31.0] - 2026-12-16
+
+### Changed
+- **New look for the popover and the widget** — the app now uses the landing page's visual language. It has a black canvas, warm off-white text, hairline groups instead of filled cards, light display numbers, mono uppercase section labels behind a short red rule, and pill buttons. Light mode uses a warm off-white canvas. Status colours keep their meaning: orange and red still mean "watch out", healthy uses violet, and the red accent is decoration only. The menu bar ring colours are unchanged [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+- **New logo** — three usage rings (session, weekly, model) with a red tick at twelve o'clock, replacing the violet swirl. It is used for the app icon, the rail and widget marks, the site favicon and the README [#67](https://github.com/Lcharvol/Claude-God/pull/67)
+- **Redesigned website** — claudegod.app now tells the multi-provider story:
+  - a hero that cycles through Claude, ChatGPT and Gemini;
+  - a scroll-driven tour of the six tabs;
+  - numbered chapters, with the changelog kept as one card per release.
+
+  Everything stays still with reduced motion [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+
+## [2.30.1] - 2026-12-15
+
+### Fixed
+- **Codex usage through another vendor was counted as ChatGPT usage** — a Codex CLI set to run on Amazon Bedrock, Azure, OpenRouter or a local model (`model_provider` in `~/.codex/config.toml`) doesn't use the ChatGPT plan, but its calls showed up as the plan's "API-equivalent spend", next to a quota at 0%. Each Codex session now records which vendor it went through. The Usage tab totals only the plan's calls and lists the others under **Billed elsewhere** ("Via Amazon Bedrock"). Analytics says how much of its figures another vendor billed. Timeline and ROI still include those sessions [#65](https://github.com/Lcharvol/Claude-God/pull/65)
+
+## [2.30.0] - 2026-12-15
+
+### Added
+- **ChatGPT and Gemini subscriptions alongside Claude** — the app only knew about claude.ai plans, so anyone also paying for ChatGPT (via the Codex CLI) or Gemini (via the Gemini CLI) had to check those limits elsewhere. Both are now read from the CLIs' own sign-ins (`~/.codex/auth.json`, `~/.gemini/oauth_creds.json`), read-only: the app never refreshes their tokens, so it can't sign the CLIs out. Each can be turned off under Settings → "Other subscriptions". If you only use ChatGPT or Gemini, the app now works without a Claude account [#64](https://github.com/Lcharvol/Claude-God/pull/64):
+  - **Usage**: a provider switch shows each subscription's limits. ChatGPT has the 5-hour and weekly windows, extra limits and credits. Gemini has the lowest remaining quota per model. Their limits also feed notifications, custom alerts and the menu bar ring options, labeled "GPT · …" and "Gemini · …"
+  - **Analytics** and **Timeline**: cost, tokens, sessions with topics, and the day strip, from the CLIs' local logs (`~/.codex/sessions`, `~/.gemini/tmp`), priced at API rates as an "API-equivalent" figure
+  - **ROI**: cost per assisted commit for Codex and Gemini sessions, matched to repositories through each session's working directory
+  - **API**: spend per **OpenAI** API key from the organization Costs API, with an OpenAI Admin key (`sk-admin-…`) under Settings → "API key spend · OpenAI". Keys are named after their project. Gemini API costs live in Google Cloud Billing, which has no comparable API, so the tab explains where to find them
+  - **Desktop widget**: shows every tracked subscription, one row per provider when several are active
+
+### Changed
+- The widget's display name is now "AI Quotas"
+- When Google refuses quota access for a Gemini plan (reported for personal, AI Pro and Ultra accounts), the app says so instead of showing a raw error
+
+### Known limitations
+- Codex logs older than 7 days are compressed by the CLI and are not read, so ChatGPT history covers the last week
+- Gemini sessions are matched to repositories through an undocumented CLI file, so Gemini's ROI may stay empty
+
+## [2.29.1] - 2026-12-15
+
+### Fixed
+- **Every plugin read "0 installs"** — when Claude Code hasn't cached install counts, the Extensions tab showed 0 for each plugin, which looked like nobody used them. The count is now left out when it is unknown ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+- The ROI tab's **Lines changed** tile showed a raw number (`15587`) while the project rows below used grouped digits; it now groups digits too ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+
+## [2.29.0] - 2026-12-15
+
+### Changed
+- **Redesigned popover** — six text tabs no longer fit 400pt ("Extensions" was cut off), and every metric used the same bordered card in a different color, so the number that actually blocks you didn't stand out. The tab bar and footer are replaced by a left **icon rail** (tabs, refresh, settings, quit; ⌘1–⌘6 and ⌘R unchanged), and each tab now leads with one big number ([#62](https://github.com/Lcharvol/Claude-God/pull/62)):
+  - **Usage**: a ring for the 5-hour session with one hint under it (time to limit at the current pace, or a model suggestion), then the other limits as grouped rows sorted by utilization
+  - **Analytics**: 30-day spend with a week-over-week pill and the sparkline; tiles for today, 7 days and the month forecast; a cost-share bar for models
+  - **Timeline**: the day's spend plus a new 24-hour strip placing each session by its start and end time
+  - **ROI**: cost per assisted commit with a trend pill
+  - **API**: 30-day API spend, keys in one grouped list, and a new daily-average tile
+  - **Extensions**: a Discover / Installed switch (remembered between openings), search with a clear button, filter chips, and plugins with in-app views in their own section
+  - **Settings**: eleven cards regrouped into seven sections (Account, General, Menu bar, Notifications, API key spend, Integrations, About); the menu bar display mode is now a menu
+- **Colors**: the popover uses the accent color while usage is healthy and orange/red only when it needs attention. The menu bar ring keeps green/orange/red. Haiku is shown in teal, and the Timeline's project palette no longer uses green, orange, red or yellow, so some projects change color
+- The popover is 449pt wide (a 49pt rail beside the same 400pt content)
+- In-tab refresh buttons are renamed **Rescan** (Analytics, ROI) and **Reload** (API) so they aren't confused with the rail's quota refresh
+- The week-over-week message delta is no longer shown
+
+### Fixed
+- **Uninstalling a plugin happened on a single click** — it now asks for confirmation ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- The keyboard shortcut list in Settings was missing ⌘6; it is now generated from the rail ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+
+## [2.28.1] - 2026-12-15
+
+### Fixed
+- **The "Update available" banner never appeared while the app kept running** — the release check only ran once at launch, and the app usually stays open for days, so a release published meanwhile went unnoticed until a relaunch. The app now re-checks every 6 hours and when the popover opens, at most once an hour to stay under GitHub's unauthenticated rate limit. Failed checks are logged instead of dropped silently ([#61](https://github.com/Lcharvol/Claude-God/pull/61))
+
+## [2.28.0] - 2026-12-15
+
+### Added
+- **API tab: spend per Anthropic API key** — money spent through API keys (other apps, scripts, CI) belongs to the Console organization and didn't show up anywhere in the app. A new **API** tab (⌘5; Extensions moves to ⌘6) shows spend for today / 7 days / 30 days, a 30-day daily chart (UTC), and one row per key with its name, hint, inactive or archived badge, share of the total, and today's and 7-day spend; usage that didn't go through a key (Console workbench) gets its own row. The data comes from the Admin API's Usage and Cost endpoint, so it needs an **Admin API key** (`sk-ant-admin…`), pasted under Settings → "API key spend" and stored in the Keychain (this-device-only, never written to the URL cache). Individual Console accounts can't use the Admin API until the org is converted to a team organization; an in-app four-step guide covers that, and 401 / 403 / 404 errors each say which step is missing. Anthropic refreshes this data every few hours and it can lag up to 24h, so the tab refetches at most every 15 minutes and shows when the data was last refreshed ([#58](https://github.com/Lcharvol/Claude-God/pull/58))
+
+### Fixed
+- **The desktop widget never appeared in the widget gallery** — release builds without notarization secrets skipped code signing entirely, so the widget extension shipped with only a linker ad-hoc signature and no entitlements. WidgetKit only loads sandboxed extensions, so macOS never registered it. The widget is now sandboxed, with a read-only exception for the shared preferences the app writes, and ad-hoc builds sign it so the entitlements are embedded ([#59](https://github.com/Lcharvol/Claude-God/pull/59), fixes [#52](https://github.com/Lcharvol/Claude-God/issues/52))
+- **The ROI tab was empty for sessions run in git worktrees** — sessions were mapped to repos by decoding the `~/.claude/projects` directory name, but `/` and `.` both encode to `-`, so `.claude/worktrees/…` paths never resolved; and even when they did, each worktree counted as its own repo and `git log` only read the main checkout's branch. Sessions now use the `cwd` recorded in their JSONL, every worktree maps to its main repository, commits are read with `--all` (rebased or cherry-picked copies are dropped), and the author filter matches both your git `user.email` and `user.name`, so commits made under another address (e.g. GitHub squash merges) count too. Matching also no longer skips an earlier, longer session that still covered a commit ([#60](https://github.com/Lcharvol/Claude-God/pull/60))
+
 ## [2.27.1] - 2026-11-17
 
 ### Fixed

@@ -1,216 +1,311 @@
 // ClaudeGodWidget.swift
-// macOS Desktop Widget — shows Claude quota gauges
+// macOS Desktop Widget — quota gauges for every tracked subscription
+// (Claude, ChatGPT, Gemini). One provider gets a row of rings; several get
+// one row each with compact bars.
 
 import WidgetKit
 import SwiftUI
 
-// MARK: - Timeline Provider
+// MARK: - Timeline
 
 struct QuotaEntry: TimelineEntry {
     let date: Date
-    let quotas: [QuotaInfo]
-    let todayCost: Double
-    let todayMessages: Int
-    let lastUpdate: Date?
-    let isPlaceholder: Bool
+    let payload: WidgetPayload?
 
     static let placeholder = QuotaEntry(
         date: Date(),
-        quotas: [
-            QuotaInfo(label: "Session", utilization: 0, color: .gray),
-            QuotaInfo(label: "Weekly", utilization: 0, color: .gray),
-            QuotaInfo(label: "Sonnet", utilization: 0, color: .gray),
-            QuotaInfo(label: "Opus", utilization: 0, color: .gray)
-        ],
-        todayCost: 0,
-        todayMessages: 0,
-        lastUpdate: nil,
-        isPlaceholder: true
+        payload: WidgetPayload(
+            sections: [
+                WidgetPayload.Section(provider: "anthropic", name: "Claude", gauges: [
+                    .init(label: "Session", utilization: 0),
+                    .init(label: "Weekly", utilization: 0),
+                ]),
+                WidgetPayload.Section(provider: "openai", name: "ChatGPT", gauges: [
+                    .init(label: "Session", utilization: 0),
+                    .init(label: "Weekly", utilization: 0),
+                ]),
+            ],
+            todayCost: 0,
+            todayMessages: 0,
+            updatedAt: Date()
+        )
     )
 }
 
-struct QuotaInfo: Identifiable {
-    let id = UUID()
-    let label: String
-    let utilization: Double
-    let color: Color
-}
-
 struct ClaudeGodProvider: TimelineProvider {
-    func placeholder(in context: Context) -> QuotaEntry {
-        .placeholder
-    }
+    private static let refreshMinutes = 5
+
+    func placeholder(in context: Context) -> QuotaEntry { .placeholder }
 
     func getSnapshot(in context: Context, completion: @escaping (QuotaEntry) -> Void) {
-        completion(makeEntry())
+        completion(context.isPreview ? .placeholder : makeEntry())
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<QuotaEntry>) -> Void) {
-        let entry = makeEntry()
-        // Refresh every 5 minutes
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 5, to: Date()) ?? Date().addingTimeInterval(300)
-        completion(Timeline(entries: [entry], policy: .after(nextUpdate)))
+        let next = Calendar.current.date(byAdding: .minute, value: Self.refreshMinutes, to: Date())
+            ?? Date().addingTimeInterval(TimeInterval(Self.refreshMinutes * 60))
+        completion(Timeline(entries: [makeEntry()], policy: .after(next)))
     }
 
     private func makeEntry() -> QuotaEntry {
-        // Read cached quota data from shared UserDefaults (app group)
-        let defaults = UserDefaults(suiteName: "group.com.lcharvol.claude-god") ?? .standard
-        let quotas: [QuotaInfo]
-        let todayCost: Double
-        let todayMessages: Int
-
-        // Read last update timestamp
-        let lastUpdateTS = defaults.double(forKey: "widgetLastUpdate")
-        let lastUpdate: Date? = lastUpdateTS > 0 ? Date(timeIntervalSince1970: lastUpdateTS) : nil
-
-        if let data = defaults.data(forKey: "widgetQuotas"),
-           let decoded = try? JSONDecoder().decode([[String: Double]].self, from: data) {
-            quotas = decoded.map { dict in
-                let util = dict["utilization"] ?? 0
-                let color: Color = util < 50 ? .green : util < 80 ? .orange : .red
-                let labels = ["Session", "Weekly", "Sonnet", "Opus"]
-                let label = dict["labelIndex"].flatMap { idx in
-                    let i = Int(idx)
-                    return i >= 0 && i < labels.count ? labels[i] : nil
-                } ?? "Quota"
-                return QuotaInfo(label: label, utilization: util, color: color)
-            }
-        } else {
-            quotas = []
-        }
-
-        todayCost = defaults.double(forKey: "widgetTodayCost")
-        todayMessages = defaults.integer(forKey: "widgetTodayMessages")
-
-        if quotas.isEmpty {
-            return QuotaEntry(
-                date: Date(),
-                quotas: [],
-                todayCost: 0,
-                todayMessages: 0,
-                lastUpdate: nil,
-                isPlaceholder: false
-            )
-        }
-
-        return QuotaEntry(
-            date: Date(),
-            quotas: quotas,
-            todayCost: todayCost,
-            todayMessages: todayMessages,
-            lastUpdate: lastUpdate,
-            isPlaceholder: false
-        )
+        let defaults = UserDefaults(suiteName: WidgetPayload.appGroup) ?? .standard
+        let payload = defaults.data(forKey: WidgetPayload.defaultsKey).flatMap(WidgetPayload.decode)
+        return QuotaEntry(date: Date(), payload: payload)
     }
 }
 
-// MARK: - Widget Views
+// MARK: - Styling
+
+/// The app's visual language (black canvas, warm ink, light numbers, mono
+/// labels), restated here because the widget target can't see `Sources/`.
+enum WidgetStyle {
+    // Named colours from the widget's asset catalog, with light and dark
+    // variants. WidgetKit archives the view to render it in another process,
+    // and a block-based dynamic NSColor doesn't survive that: the background
+    // was dropped and macOS showed "Please adopt containerBackground API".
+    static let canvas = Color("Canvas")
+    static let ink = Color("Ink")
+    static let inkTertiary = ink.opacity(0.56)
+    static let track = ink.opacity(0.1)
+
+    static let ringSession = Color("RingSession")
+    static let ringWeekly = Color("RingWeekly")
+    static let ringModel = Color("RingModel")
+    static let critical = Color("Critical")
+
+    /// Tracking of the light numbers and of the uppercase mono labels, in points.
+    static let numberKerning: CGFloat = -0.3
+    static let labelKerning: CGFloat = 0.4
+
+    static func color(for utilization: Double) -> Color {
+        utilization < 50 ? ringWeekly : utilization < 80 ? ringSession : critical
+    }
+
+    /// Dot per provider, matching the app's provider colours.
+    static func tint(for provider: String) -> Color {
+        switch provider {
+        case "anthropic": return Color("ProviderClaude")
+        case "openai": return Color("ProviderChatGPT")
+        case "gemini": return Color("ProviderGemini")
+        default: return inkTertiary
+        }
+    }
+
+    static func cost(_ value: Double) -> String {
+        value >= 0.01 ? String(format: "$%.2f", value) : String(format: "$%.3f", value)
+    }
+}
+
+// MARK: - Components
+
+/// Small uppercase mono caption.
+private struct WidgetLabel: View {
+    let text: String
+    var size: CGFloat = 7.5
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.system(size: size, design: .monospaced))
+            .kerning(WidgetStyle.labelKerning)
+            .foregroundColor(WidgetStyle.inkTertiary)
+            .lineLimit(1)
+    }
+}
+
+/// The app's mark: the logo's three rings over faint tracks.
+private struct WidgetMark: View {
+    private static let diameters: [CGFloat] = [17, 11.5, 6]
+    private static let fractions: [CGFloat] = [0.62, 0.34, 0.83]
+    private static let lineWidth: CGFloat = 1.6
+    private static let trackOpacity = 0.14
+    private static let tints: [Color] = [WidgetStyle.ringSession, WidgetStyle.ringWeekly, WidgetStyle.ringModel]
+
+    var body: some View {
+        ZStack {
+            ForEach(Array(Self.tints.enumerated()), id: \.offset) { index, tint in
+                ZStack {
+                    Circle()
+                        .stroke(WidgetStyle.ink.opacity(Self.trackOpacity), lineWidth: Self.lineWidth)
+                    Circle()
+                        .trim(from: 0, to: Self.fractions[index])
+                        .stroke(tint, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: Self.diameters[index], height: Self.diameters[index])
+            }
+        }
+        .frame(width: 18, height: 18)
+    }
+}
 
 struct QuotaGaugeView: View {
-    let quota: QuotaInfo
+    let gauge: WidgetPayload.Gauge
 
     var body: some View {
         VStack(spacing: 4) {
             ZStack {
                 Circle()
-                    .stroke(Color.primary.opacity(0.08), lineWidth: 3)
+                    .stroke(WidgetStyle.track, lineWidth: 2.5)
                 Circle()
-                    .trim(from: 0, to: CGFloat(min(quota.utilization, 100) / 100))
-                    .stroke(quota.color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    .trim(from: 0, to: CGFloat(min(gauge.utilization, 100) / 100))
+                    .stroke(WidgetStyle.color(for: gauge.utilization),
+                            style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Text("\(Int(quota.utilization))%")
-                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                Text("\(Int(gauge.utilization))%")
+                    .font(.system(size: 11, weight: .light))
+                    .kerning(WidgetStyle.numberKerning)
             }
             .frame(width: 36, height: 36)
 
-            Text(quota.label)
-                .font(.system(size: 8, weight: .medium))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
+            WidgetLabel(text: gauge.label)
         }
     }
 }
 
+/// One gauge as label, thin bar and percentage — for stacked provider rows.
+struct QuotaBarView: View {
+    let gauge: WidgetPayload.Gauge
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 2) {
+                WidgetLabel(text: gauge.label)
+                Spacer(minLength: 2)
+                Text("\(Int(gauge.utilization))%")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundColor(gauge.utilization >= 50 ? WidgetStyle.color(for: gauge.utilization) : WidgetStyle.ink)
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(WidgetStyle.track)
+                    Capsule()
+                        .fill(WidgetStyle.color(for: gauge.utilization))
+                        .frame(width: geo.size.width * CGFloat(min(max(gauge.utilization, 0), 100) / 100))
+                }
+            }
+            .frame(height: 3)
+        }
+    }
+}
+
+struct ProviderRowView: View {
+    let section: WidgetPayload.Section
+    let maxBars: Int
+    let showsName: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(WidgetStyle.tint(for: section.provider))
+                .frame(width: 6, height: 6)
+            if showsName {
+                Text(section.name)
+                    .font(.system(size: 10))
+                    .lineLimit(1)
+                    .frame(width: 52, alignment: .leading)
+            }
+            ForEach(Array(section.gauges.prefix(maxBars).enumerated()), id: \.offset) { _, gauge in
+                QuotaBarView(gauge: gauge)
+            }
+        }
+    }
+}
+
+// MARK: - Widget view
+
 struct ClaudeGodWidgetView: View {
     let entry: QuotaEntry
+    @Environment(\.widgetFamily) private var family
+
+    private var sections: [WidgetPayload.Section] { entry.payload?.visibleSections ?? [] }
 
     private var staleness: String? {
-        guard let lastUpdate = entry.lastUpdate else { return nil }
-        let elapsed = Date().timeIntervalSince(lastUpdate)
-        if elapsed < 300 { return nil } // Less than 5 min, fresh
+        guard let updatedAt = entry.payload?.updatedAt else { return nil }
+        let elapsed = entry.date.timeIntervalSince(updatedAt)
+        guard elapsed >= 300 else { return nil }
         let hours = Int(elapsed) / 3600
         let minutes = (Int(elapsed) % 3600) / 60
-        if hours > 0 { return "\(hours)h ago" }
-        return "\(minutes)m ago"
+        return hours > 0 ? "\(hours)h ago" : "\(minutes)m ago"
     }
 
     var body: some View {
-        if entry.quotas.isEmpty && !entry.isPlaceholder {
-            // No data — prompt user to open the app
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Text("C")
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundColor(.white)
-                        .frame(width: 18, height: 18)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color(red: 0.56, green: 0.39, blue: 0.98))
-                        )
-                    Text("Claude God")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer()
-                }
+        VStack(spacing: 8) {
+            header
+            if sections.isEmpty {
                 Spacer()
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 16))
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 16, weight: .light))
+                    .foregroundColor(WidgetStyle.inkTertiary)
                 Text("Open app to load data")
                     .font(.system(size: 10))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(WidgetStyle.inkTertiary)
                 Spacer()
+            } else if sections.count == 1, let only = sections.first {
+                singleProvider(only)
+            } else {
+                multipleProviders
             }
-            .padding(12)
-        } else {
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    Text("C")
-                        .font(.system(size: 11, weight: .heavy))
-                        .foregroundColor(.white)
-                        .frame(width: 18, height: 18)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color(red: 0.56, green: 0.39, blue: 0.98))
-                        )
-                    Text("Claude God")
-                        .font(.system(size: 11, weight: .semibold))
-                    Spacer()
-                    if let stale = staleness {
-                        Text(stale)
-                            .font(.system(size: 8, weight: .medium))
-                            .foregroundColor(.orange)
-                    } else if entry.todayCost > 0 {
-                        Text(entry.todayCost >= 0.01 ? String(format: "$%.2f", entry.todayCost) : String(format: "$%.3f", entry.todayCost))
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.secondary)
-                    }
-                }
-
-                HStack(spacing: 12) {
-                    ForEach(entry.quotas.prefix(4)) { quota in
-                        QuotaGaugeView(quota: quota)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-
-                if entry.todayMessages > 0 {
-                    Text("\(entry.todayMessages) messages today")
-                        .font(.system(size: 9))
-                        .foregroundColor(.secondary)
-                }
-            }
-            .padding(12)
         }
+        .padding(12)
+        .foregroundColor(WidgetStyle.ink)
+        .containerBackground(for: .widget) { WidgetStyle.canvas }
+    }
+
+    private var header: some View {
+        HStack(spacing: 4) {
+            WidgetMark()
+            Text(sections.count == 1 ? (sections.first?.name ?? "Claude God") : "Claude God")
+                .font(.system(size: 11))
+            Spacer()
+            if let stale = staleness {
+                Text(stale)
+                    .font(.system(size: 8, design: .monospaced))
+                    .foregroundColor(WidgetStyle.ringSession)
+            } else if let cost = entry.payload?.todayCost, cost > 0 {
+                Text(WidgetStyle.cost(cost))
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(WidgetStyle.inkTertiary)
+            }
+        }
+    }
+
+    /// One provider: the original row of rings (two on small, four on medium).
+    private func singleProvider(_ section: WidgetPayload.Section) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 12) {
+                ForEach(Array(section.gauges.prefix(family == .systemSmall ? 2 : 4).enumerated()),
+                        id: \.offset) { _, gauge in
+                    QuotaGaugeView(gauge: gauge)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            if section.provider == "anthropic", let messages = entry.payload?.todayMessages, messages > 0 {
+                WidgetLabel(text: "\(messages) messages today", size: 8)
+            }
+        }
+    }
+
+    /// Several providers: one row each. Small shows the fullest window only and
+    /// drops the names (the dot color tells them apart); medium shows two.
+    private var multipleProviders: some View {
+        let isSmall = family == .systemSmall
+        return VStack(alignment: .leading, spacing: isSmall ? 8 : 10) {
+            ForEach(sections.prefix(3), id: \.provider) { section in
+                ProviderRowView(section: isSmall ? section.fullestFirst : section,
+                                maxBars: isSmall ? 1 : 2,
+                                showsName: !isSmall)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+private extension WidgetPayload.Section {
+    /// Same section with its fullest gauge first.
+    var fullestFirst: WidgetPayload.Section {
+        WidgetPayload.Section(provider: provider, name: name,
+                              gauges: gauges.sorted { $0.utilization > $1.utilization })
     }
 }
 
@@ -224,8 +319,8 @@ struct ClaudeGodWidget: Widget {
         StaticConfiguration(kind: kind, provider: ClaudeGodProvider()) { entry in
             ClaudeGodWidgetView(entry: entry)
         }
-        .configurationDisplayName("Claude Quotas")
-        .description("Monitor your Claude AI quota usage")
+        .configurationDisplayName("AI Quotas")
+        .description("Claude, ChatGPT and Gemini subscription limits at a glance")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

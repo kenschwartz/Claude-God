@@ -6,6 +6,10 @@
   <a href="https://github.com/Lcharvol/Claude-God/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Lcharvol/Claude-God/ci.yml?style=flat-square&label=CI" alt="CI"></a>
 </p>
 
+<p align="center">
+  <img src="assets/logo.png" width="128" height="128" alt="Claude God logo — three usage rings">
+</p>
+
 <h1 align="center">
   Claude God
 </h1>
@@ -17,14 +21,14 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshot-usage.png" width="320" alt="Usage — quota cards with progress bars">
+  <img src="assets/screenshot-usage.png" width="320" alt="Usage — session ring, burn-rate hint and per-model limits">
   &nbsp;&nbsp;
-  <img src="assets/screenshot-analytics.png" width="320" alt="Analytics — cost breakdown, sparkline, models">
+  <img src="assets/screenshot-analytics.png" width="320" alt="Analytics — 30-day spend, trend, models and projects">
 </p>
 <p align="center">
-  <img src="assets/screenshot-timeline.png" width="320" alt="Timeline — session history with topics and costs">
+  <img src="assets/screenshot-timeline.png" width="320" alt="Timeline — the day's sessions on a 24-hour strip with topics and costs">
   &nbsp;&nbsp;
-  <img src="assets/screenshot-roi.png" width="320" alt="ROI — return on investment analysis">
+  <img src="assets/screenshot-roi.png" width="320" alt="ROI — cost per assisted commit, commits per day and projects">
 </p>
 <p align="center">
   <img src="assets/screenshot-extensions-discover.png" width="320" alt="Extensions — discover and install plugins">
@@ -44,7 +48,7 @@
 
 | | Feature | Description |
 |---|---|---|
-| **Quotas** | Progress bars | Animated bars for session (5h), weekly, Sonnet & Opus quotas |
+| **Quotas** | Session ring | The 5-hour session as a big ring, weekly, Opus & Sonnet limits as grouped rows |
 | | Dynamic icon | Menu bar icon and text turn green/orange/red based on worst quota (toggle in Settings) |
 | | Live countdown | Real-time timer showing when quotas reset |
 | | Burn rate | Predicts when you'll hit the limit based on current velocity |
@@ -55,22 +59,27 @@
 | | Sparkline chart | Interactive usage trend (7/14/30 days) with hover tooltips |
 | | Model breakdown | Per-model cost and token usage with totals |
 | | Daily budget | Set a $/day target with progress tracking |
+| | Day timeline | Each day's sessions on a 24-hour strip, with topic, duration, cost and model |
+| | ROI | Cost per assisted commit and per changed line, per project and per model |
 | | Export CSV | Save daily cost & token data as CSV |
 | | Copy stats | One-click copy of formatted stats to clipboard |
 | **Live** | Active session | Detects when Claude Code is running (green dot) |
 | | Auto-credentials | File watcher auto-detects `claude login` |
 | | Reset notification | Get notified when quotas reset |
 | **Settings** | Auto-refresh | Configurable interval (1, 2, 5, 10 min) |
-| | Menu bar modes | Icon only, Session %, Timer, All quotas |
+| | Menu bar modes | Icon, Rings, Session %, Timer, All quotas, Session + Week |
 | | Compact mode | Minimal UI showing just percentages |
 | | Notifications | Alert when usage exceeds configurable threshold |
 | | Launch at login | Start automatically with macOS |
+| **Providers** | ChatGPT & Gemini | Limits, analytics, timeline and ROI for the Codex and Gemini CLIs, next to Claude |
+| **API** | Spend per API key | Today / 7d / 30d spend, daily chart and per-key breakdown for Anthropic and OpenAI, via an Admin key |
 | **Extensions** | Plugin marketplace | Browse, search, and install Claude Code plugins directly from the app |
 | | Category filter | Filter plugins by category (Development, Productivity, Database, etc.) |
 | | Install counts | See plugin popularity with download stats |
 | | Manage plugins | Toggle enabled/disabled, uninstall, check for updates |
 | | Plugin UI | Installed plugins with custom UI (e.g. claude-mem) open inline detail views |
-| **Design** | shadcn/ui style | Flat, minimal, bordered cards with hover effects |
+| **Design** | Icon rail | Tabs, refresh, settings and quit in a left rail (⌘1–⌘6, ⌘R) |
+| | One number per tab | Each tab leads with the figure that matters, details grouped below |
 | | Dark & Light | Adapts to system appearance automatically |
 | | Accessibility | VoiceOver labels on all interactive elements |
 
@@ -163,6 +172,36 @@ git tag v2.8.0 && git push origin v2.8.0
 ```
 
 ## Changelog
+
+### v2.31.1
+- **Fixed**: The desktop widget showed "Please adopt containerBackground API" instead of its content [#68](https://github.com/Lcharvol/Claude-God/pull/68)
+
+### v2.31.0
+- **Changed**: New look for the popover and the widget — black canvas, warm ink, hairlines and light numbers, matching the redesigned website [#66](https://github.com/Lcharvol/Claude-God/pull/66)
+- **Changed**: New three-ring logo for the app icon, widget and site [#67](https://github.com/Lcharvol/Claude-God/pull/67)
+
+### v2.30.1
+- **Fixed**: Codex calls run through Amazon Bedrock, Azure or another vendor are no longer counted as ChatGPT plan usage; they're listed under "Billed elsewhere" [#65](https://github.com/Lcharvol/Claude-God/pull/65)
+
+### v2.30.0
+- **Added**: ChatGPT (Codex CLI) and Gemini (Gemini CLI) subscriptions next to Claude — limits, analytics, timeline, ROI and the widget all switch between providers, and the app works without a Claude account [#64](https://github.com/Lcharvol/Claude-God/pull/64)
+- **Added**: API spend per OpenAI API key, with an OpenAI Admin key [#64](https://github.com/Lcharvol/Claude-God/pull/64)
+
+### v2.29.1
+- **Fixed**: Plugins no longer read "0 installs" when Claude Code hasn't cached install counts, and the ROI "Lines changed" tile groups digits ([#63](https://github.com/Lcharvol/Claude-God/pull/63))
+
+### v2.29.0
+- **Changed**: Redesigned popover — a left icon rail replaces the text tabs, and each tab leads with one big number (session ring, 30-day spend, day spend, cost per commit, API spend) above grouped rows. Settings are regrouped into seven sections ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- **Changed**: The popover uses the accent color while usage is healthy and orange/red only when it needs attention; the menu bar ring keeps green/orange/red ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+- **Fixed**: Uninstalling a plugin now asks for confirmation ([#62](https://github.com/Lcharvol/Claude-God/pull/62))
+
+### v2.28.1
+- **Fixed**: The "Update available" banner now shows up without relaunching — the app re-checks for releases every 6 hours and when the popover opens ([#61](https://github.com/Lcharvol/Claude-God/pull/61))
+
+### v2.28.0
+- **Added**: API tab — spend per Anthropic API key (today / 7 days / 30 days, daily chart, per-key breakdown) from the Admin API, with an Admin key stored in the Keychain and an in-app setup guide ([#58](https://github.com/Lcharvol/Claude-God/pull/58))
+- **Fixed**: The desktop widget never showed up in the widget gallery; it is now sandboxed and signed so macOS registers it ([#59](https://github.com/Lcharvol/Claude-God/pull/59), fixes [#52](https://github.com/Lcharvol/Claude-God/issues/52))
+- **Fixed**: The ROI tab was empty for sessions run in git worktrees; sessions now map to their main repository and commits on worktree branches are counted ([#60](https://github.com/Lcharvol/Claude-God/pull/60))
 
 ### v2.27.1
 - **Fixed**: OAuth tokens were stored in plaintext in the app's on-disk URL cache, and refreshed credentials were visible in `ps`. Requests now skip the URL cache, leftover cache files are purged at launch, and Keychain writes go through stdin ([#57](https://github.com/Lcharvol/Claude-God/pull/57), fixes [#55](https://github.com/Lcharvol/Claude-God/issues/55))
